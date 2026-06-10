@@ -1,0 +1,903 @@
+\documentclass[11pt]{article}
+
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath, amssymb, bm}
+\usepackage{graphicx}
+\usepackage{mathtools}
+
+\newcommand{\dd}{\,\mathrm d}
+\newcommand{\p}{\partial}
+\newcommand{\gla}{\gamma_{gl}}
+\newcommand{\gls}{\gamma_{ls}}
+\newcommand{\ggs}{\gamma_{gs}}
+\newcommand{\Dg}{\Delta \gamma}
+
+\title{Theoretical Derivation for a Minimal Elastocapillary Beam-Droplet Model}
+\author{}
+\date{}
+
+\begin{document}
+
+\maketitle
+
+\section{Problem setup and geometry}
+
+We consider a two-dimensional elastocapillary problem in which a liquid droplet bends an inextensible elastic beam. The beam and droplet are assumed to be translationally invariant in the out-of-plane direction, so all energies are taken per unit length in the out-of-plane direction.
+
+By symmetry, it is sufficient to study the right half of the system. Let $L$ be the half length of the beam and let $D$ be the half length of the wetted region. The arc-length coordinate along the beam is denoted by $s$, with
+\[
+0 \le s \le D
+\]
+on the wetted part of the beam. The beam centerline is described by
+\[
+\bm{x}(s) = (x(s),y(s)).
+\]
+Since the beam is inextensible, the tangent vector has unit length. We introduce the tangent angle $\theta(s)$ such that
+\begin{equation}
+x'(s)=\cos\theta(s), 
+\qquad
+y'(s)=\sin\theta(s),
+\label{eq:inextensibility}
+\end{equation}
+where a prime denotes differentiation with respect to $s$.
+
+The coordinate origin is chosen at the midpoint of the wetted region. Therefore,
+\begin{equation}
+x(0)=0, 
+\qquad 
+y(0)=0.
+\end{equation}
+By symmetry,
+\begin{equation}
+\theta(0)=0.
+\end{equation}
+
+At the three-phase contact point $s=D$, we write
+\[
+X = x(D), 
+\qquad 
+Y = y(D),
+\qquad
+\Theta = \theta(D).
+\]
+The liquid-air interface is assumed to be a circular arc. Let $\beta$ be the angle between the tangent to the liquid-air interface at the contact point and the horizontal axis. The radius of curvature of the liquid-air interface is
+\begin{equation}
+r = \frac{X}{\sin\beta}.
+\label{eq:radius}
+\end{equation}
+
+The actual liquid-solid contact angle is the angle between the liquid-air interface and the beam tangent. With the above convention, it is
+\begin{equation}
+\alpha = \beta + \Theta.
+\label{eq:contact-angle}
+\end{equation}
+
+\section{Geometric expressions for liquid-air length and droplet area}
+
+Since we work with only the right half of the system, the half length of the liquid-air interface is
+\begin{equation}
+\frac{l_{gl}}{2} = r\beta = X \frac{\beta}{\sin\beta}.
+\label{eq:half-arc-length}
+\end{equation}
+
+The cross-sectional area of the droplet is fixed. The right-half area can be decomposed into two parts. The first part is the area contribution associated with the deformed beam:
+\[
+\int_0^D x(s)y'(s)\dd s.
+\]
+The second part is the circular segment area above the chord connecting the two contact points. For the right half of the circular segment, this area is
+\[
+\frac12 r^2\left(\beta-\sin\beta\cos\beta\right).
+\]
+Using $r=X/\sin\beta$, this becomes
+\begin{equation}
+\frac12 X^2
+\frac{\beta-\cos\beta\sin\beta}{\sin^2\beta}.
+\end{equation}
+Hence the right-half droplet area is
+\begin{equation}
+\mathcal A
+=
+\int_0^D x(s)y'(s)\dd s
++
+\frac12 X^2
+\frac{\beta-\cos\beta\sin\beta}{\sin^2\beta}.
+\label{eq:half-area}
+\end{equation}
+The fixed-area constraint is
+\begin{equation}
+\mathcal A = \frac{A}{2},
+\label{eq:area-constraint}
+\end{equation}
+where $A$ is the full droplet cross-sectional area.
+
+\section{Energy functional}
+
+The total energy consists of the bending energy of the beam and the interfacial energies. The non-wetted part of the beam is straight because no force acts on it and the end is free. Therefore, $\theta'(s)=0$ for $D\le s\le L$, and only the wetted region contributes to the bending energy.
+
+The bending energy of the right half of the beam is
+\begin{equation}
+E_b
+=
+\frac12\kappa\int_0^D \left(\theta'(s)\right)^2\dd s,
+\end{equation}
+where $\kappa$ is the bending rigidity.
+
+The liquid-solid and gas-solid interfacial energies on the right half are
+\[
+\gls D + \ggs(L-D).
+\]
+The constant term $\ggs L$ does not affect the minimization and can be removed. Defining
+\[
+\Dg = \gls-\ggs,
+\]
+the solid interfacial contribution becomes
+\[
+\Dg D.
+\]
+
+The liquid-air interfacial energy of the right half is
+\[
+\gla \frac{l_{gl}}{2}
+=
+\gla X\frac{\beta}{\sin\beta}.
+\]
+
+To impose the fixed-area constraint, we introduce the pressure difference $P$ as a Lagrange multiplier. We keep the constant $PA/2$ explicitly because variation with respect to $P$ gives the area constraint. Thus the functional is
+\begin{align}
+\mathscr L[\theta,D,\beta,P]
+&=
+\frac12\kappa\int_0^D \left(\theta'(s)\right)^2\dd s
++
+\Dg D
++
+\gla X\frac{\beta}{\sin\beta}
+\nonumber\\
+&\quad
+-
+P
+\left[
+\int_0^D x(s)y'(s)\dd s
++
+\frac12 X^2
+\frac{\beta-\cos\beta\sin\beta}{\sin^2\beta}
+-
+\frac{A}{2}
+\right].
+\label{eq:main-functional}
+\end{align}
+
+The equilibrium conditions are
+\[
+\frac{\delta \mathscr L}{\delta \theta}=0,
+\qquad
+\frac{\partial \mathscr L}{\partial D}=0,
+\qquad
+\frac{\partial \mathscr L}{\partial \beta}=0,
+\qquad
+\frac{\partial \mathscr L}{\partial P}=0.
+\]
+
+The condition $\partial \mathscr L/\partial P=0$ immediately gives the area constraint:
+\begin{equation}
+\int_0^D x(s)y'(s)\dd s
++
+\frac12 X^2
+\frac{\beta-\cos\beta\sin\beta}{\sin^2\beta}
+=
+\frac{A}{2}.
+\label{eq:volume-final}
+\end{equation}
+
+\section{Variation with respect to $\beta$: Laplace equation}
+
+We now derive the Laplace equation from the condition
+\[
+\frac{\partial \mathscr L}{\partial \beta}=0.
+\]
+During this variation, $\theta(s)$, $D$, and therefore $X=x(D)$ are kept fixed.
+
+Define
+\begin{equation}
+f(\beta)=\frac{\beta}{\sin\beta},
+\qquad
+h(\beta)=\frac{\beta-\cos\beta\sin\beta}{\sin^2\beta}.
+\end{equation}
+Then the $\beta$-dependent part of the functional is
+\[
+\gla X f(\beta)
+-
+\frac12 P X^2 h(\beta).
+\]
+Therefore,
+\begin{equation}
+0
+=
+\frac{\partial \mathscr L}{\partial\beta}
+=
+\gla X f'(\beta)
+-
+\frac12 P X^2 h'(\beta).
+\label{eq:beta-variation-start}
+\end{equation}
+
+We compute
+\begin{equation}
+f'(\beta)
+=
+\frac{\sin\beta-\beta\cos\beta}{\sin^2\beta},
+\end{equation}
+and
+\begin{equation}
+h'(\beta)
+=
+\frac{2(\sin\beta-\beta\cos\beta)}{\sin^3\beta}.
+\end{equation}
+Substituting these into Eq.~\eqref{eq:beta-variation-start} gives
+\begin{align}
+0
+&=
+\gla X
+\frac{\sin\beta-\beta\cos\beta}{\sin^2\beta}
+-
+P X^2
+\frac{\sin\beta-\beta\cos\beta}{\sin^3\beta}.
+\end{align}
+Assuming a non-degenerate circular arc, so that
+\[
+\sin\beta-\beta\cos\beta \neq 0,
+\]
+we obtain
+\begin{equation}
+P = \frac{\gla\sin\beta}{X}.
+\end{equation}
+Since $r=X/\sin\beta$, this becomes
+\begin{equation}
+P = \frac{\gla}{r}.
+\label{eq:laplace}
+\end{equation}
+This is the two-dimensional Laplace equation: the pressure difference equals the liquid-air surface tension times the curvature of the liquid-air interface.
+
+\section{Variation with respect to $D$: Young-Dupré equation}
+
+Next, we vary the contact position $D$. The key point is that the endpoint values $X=x(D)$ and $Y=y(D)$ also vary with $D$. In particular,
+\[
+\frac{\dd X}{\dd D}=x'(D)=\cos\Theta,
+\qquad
+\frac{\dd Y}{\dd D}=y'(D)=\sin\Theta.
+\]
+
+Differentiating Eq.~\eqref{eq:main-functional} with respect to $D$ gives
+\begin{align}
+\frac{\partial \mathscr L}{\partial D}
+&=
+\frac12\kappa \left(\theta'(D)\right)^2
++
+\Dg
++
+\gla\frac{\beta}{\sin\beta}x'(D)
+\nonumber\\
+&\quad
+-
+P
+\left[
+Xy'(D)
++
+Xx'(D)
+\frac{\beta-\cos\beta\sin\beta}{\sin^2\beta}
+\right].
+\label{eq:D-variation-raw}
+\end{align}
+
+At the contact point, there is no externally applied moment. Equivalently, the non-wetted part of the beam is straight. Hence the natural boundary condition is
+\begin{equation}
+\theta'(D)=0.
+\label{eq:zero-moment}
+\end{equation}
+
+Using
+\[
+x'(D)=\cos\Theta,
+\qquad
+y'(D)=\sin\Theta,
+\]
+and using the Laplace relation
+\[
+P = \frac{\gla\sin\beta}{X},
+\]
+Eq.~\eqref{eq:D-variation-raw} becomes
+\begin{align}
+0
+&=
+\Dg
++
+\gla\frac{\beta}{\sin\beta}\cos\Theta
+-
+\gla\sin\beta
+\left[
+\sin\Theta
++
+\cos\Theta
+\frac{\beta-\cos\beta\sin\beta}{\sin^2\beta}
+\right]
+\nonumber\\
+&=
+\Dg
++
+\gla
+\left[
+\frac{\beta}{\sin\beta}\cos\Theta
+-
+\sin\beta\sin\Theta
+-
+\frac{\beta-\cos\beta\sin\beta}{\sin\beta}\cos\Theta
+\right]
+\nonumber\\
+&=
+\Dg
++
+\gla
+\left[
+\cos\beta\cos\Theta
+-
+\sin\beta\sin\Theta
+\right].
+\end{align}
+Therefore,
+\begin{equation}
+\Dg + \gla\cos(\beta+\Theta)=0.
+\end{equation}
+Equivalently,
+\begin{equation}
+\gls-\ggs+\gla\cos\left[\beta+\theta(D)\right]=0.
+\label{eq:young-dupre}
+\end{equation}
+
+This is the Young-Dupré equation for the equilibrium contact angle. If we define
+\[
+\alpha=\beta+\theta(D),
+\]
+then
+\begin{equation}
+\cos\alpha = \frac{\ggs-\gls}{\gla}.
+\label{eq:contact-angle-relation}
+\end{equation}
+
+\section{Derivation of the beam shape equations}
+
+The direct variation of Eq.~\eqref{eq:main-functional} with respect to $\theta(s)$ is complicated because $x(s)$ and $y(s)$ both depend on $\theta(s)$ through the inextensibility constraints. A cleaner method is to enforce the constraints
+\[
+x'=\cos\theta,
+\qquad
+y'=\sin\theta
+\]
+using Lagrange multipliers $\lambda(s)$ and $\mu(s)$.
+
+We define the augmented functional
+\begin{align}
+\mathscr L'
+&=
+\frac12\kappa\int_0^D \left(\theta'(s)\right)^2\dd s
++
+\Dg D
++
+\gla X\frac{\beta}{\sin\beta}
+\nonumber\\
+&\quad
+-
+P
+\left[
+\int_0^D x(s)y'(s)\dd s
++
+\frac12 X^2
+\frac{\beta-\cos\beta\sin\beta}{\sin^2\beta}
+-
+\frac{A}{2}
+\right]
+\nonumber\\
+&\quad
+-
+\int_0^D
+\left[
+\lambda(s)\left(x'(s)-\cos\theta(s)\right)
++
+\mu(s)\left(y'(s)-\sin\theta(s)\right)
+\right]\dd s.
+\label{eq:augmented-functional}
+\end{align}
+
+We now take independent variations with respect to $\theta(s)$, $x(s)$, and $y(s)$.
+
+\subsection{Variation with respect to $\theta(s)$}
+
+The $\theta$-dependent terms are
+\[
+\frac12\kappa\int_0^D (\theta')^2\dd s
++
+\int_0^D \lambda(s)\cos\theta(s)\dd s
++
+\int_0^D \mu(s)\sin\theta(s)\dd s.
+\]
+Therefore,
+\begin{align}
+\delta_\theta \mathscr L'
+&=
+\int_0^D
+\left[
+\kappa\theta'\delta\theta'
+-\lambda\sin\theta\,\delta\theta
++\mu\cos\theta\,\delta\theta
+\right]\dd s
+\nonumber\\
+&=
+\left[\kappa\theta'\delta\theta\right]_0^D
++
+\int_0^D
+\left[
+-\kappa\theta''
+-\lambda\sin\theta
++\mu\cos\theta
+\right]\delta\theta\dd s.
+\end{align}
+Since $\delta\theta(0)=0$ by the symmetry condition $\theta(0)=0$, and since $\delta\theta(D)$ is free, the boundary term gives
+\begin{equation}
+\kappa\theta'(D)=0.
+\label{eq:moment-bc}
+\end{equation}
+The interior Euler-Lagrange equation is
+\begin{equation}
+\kappa\theta''
+=
+-\lambda\sin\theta+\mu\cos\theta.
+\label{eq:theta-equation}
+\end{equation}
+
+\subsection{Variation with respect to $x(s)$}
+
+The $x$-dependent terms are
+\[
+-P\int_0^D x y'\dd s
+-
+\int_0^D \lambda x'\dd s
++
+\gla X\frac{\beta}{\sin\beta}
+-
+\frac12 P X^2 h(\beta),
+\]
+where
+\[
+h(\beta)
+=
+\frac{\beta-\cos\beta\sin\beta}{\sin^2\beta}.
+\]
+Thus
+\begin{align}
+\delta_x \mathscr L'
+&=
+\int_0^D
+\left[
+-Py'\delta x
+-\lambda\delta x'
+\right]\dd s
++
+\left[
+\gla\frac{\beta}{\sin\beta}
+-
+PXh(\beta)
+\right]\delta X
+\nonumber\\
+&=
+-\left[\lambda\delta x\right]_0^D
++
+\int_0^D
+\left[
+\lambda'-Py'
+\right]\delta x\dd s
++
+\left[
+\gla\frac{\beta}{\sin\beta}
+-
+PXh(\beta)
+\right]\delta X.
+\end{align}
+Since $\delta x(0)=0$ and $\delta X=\delta x(D)$, the interior equation is
+\begin{equation}
+\lambda' = P y' = P\sin\theta.
+\label{eq:lambda-equation}
+\end{equation}
+The natural boundary condition at $s=D$ is
+\begin{equation}
+\lambda(D)
+=
+\gla\frac{\beta}{\sin\beta}
+-
+PX
+\frac{\beta-\cos\beta\sin\beta}{\sin^2\beta}.
+\label{eq:lambda-bc-raw}
+\end{equation}
+Using the Laplace equation $P=\gla\sin\beta/X$, this simplifies to
+\begin{equation}
+\lambda(D)=\gla\cos\beta.
+\label{eq:lambda-bc}
+\end{equation}
+
+\subsection{Variation with respect to $y(s)$}
+
+The $y$-dependent terms are
+\[
+-P\int_0^D x y'\dd s
+-
+\int_0^D \mu y'\dd s.
+\]
+Therefore,
+\begin{align}
+\delta_y \mathscr L'
+&=
+\int_0^D
+\left[
+-Px\delta y'
+-\mu\delta y'
+\right]\dd s
+\nonumber\\
+&=
+-\left[(Px+\mu)\delta y\right]_0^D
++
+\int_0^D
+\left[
+Px'+\mu'
+\right]\delta y\dd s.
+\end{align}
+Since $\delta y(0)=0$, the interior equation is
+\begin{equation}
+\mu'=-Px'=-P\cos\theta.
+\label{eq:mu-equation}
+\end{equation}
+The natural boundary condition at $s=D$ is
+\begin{equation}
+\mu(D)=-PX.
+\label{eq:mu-bc-raw}
+\end{equation}
+Using the Laplace equation again, this becomes
+\begin{equation}
+\mu(D)=-\gla\sin\beta.
+\label{eq:mu-bc}
+\end{equation}
+
+\section{Coupled first-order system}
+
+Combining the inextensibility relations and the Euler-Lagrange equations, the governing equations are
+\begin{align}
+x' &= \cos\theta,
+\label{eq:system-x}\\
+y' &= \sin\theta,
+\label{eq:system-y}\\
+\lambda' &= P\sin\theta,
+\label{eq:system-lambda}\\
+\mu' &= -P\cos\theta,
+\label{eq:system-mu}\\
+\kappa\theta'' &= -\lambda\sin\theta+\mu\cos\theta.
+\label{eq:system-theta}
+\end{align}
+Equivalently, by defining
+\[
+m(s)=\theta'(s),
+\]
+we obtain the first-order shooting system
+\begin{align}
+x' &= \cos\theta,\\
+y' &= \sin\theta,\\
+\theta' &= m,\\
+m' &= \frac{-\lambda\sin\theta+\mu\cos\theta}{\kappa},\\
+\lambda' &= P\sin\theta,\\
+\mu' &= -P\cos\theta.
+\label{eq:first-order-system}
+\end{align}
+
+The boundary conditions at $s=0$ are
+\begin{equation}
+x(0)=0,
+\qquad
+y(0)=0,
+\qquad
+\theta(0)=0.
+\label{eq:bc-center}
+\end{equation}
+The boundary conditions at $s=D$ are
+\begin{align}
+m(D)&=0,
+\label{eq:bc-moment}\\
+\lambda(D)&=\gla\cos\beta,
+\label{eq:bc-lambda}\\
+\mu(D)&=-\gla\sin\beta.
+\label{eq:bc-mu}
+\end{align}
+The remaining scalar constraints are the Laplace equation,
+\begin{equation}
+P=\frac{\gla\sin\beta}{x(D)},
+\label{eq:bc-laplace}
+\end{equation}
+the Young-Dupré equation,
+\begin{equation}
+\gls-\ggs+\gla\cos\left[\beta+\theta(D)\right]=0,
+\label{eq:bc-young}
+\end{equation}
+and the fixed-area constraint,
+\begin{equation}
+\int_0^D x(s)y'(s)\dd s
++
+\frac12 x(D)^2
+\frac{\beta-\cos\beta\sin\beta}{\sin^2\beta}
+=
+\frac{A}{2}.
+\label{eq:bc-area}
+\end{equation}
+
+These equations form a complete boundary-value problem for the elastocapillary equilibrium shape.
+
+\section{Equivalent scalar equation for $\theta(s)$}
+
+The coupled system can also be reduced to a scalar third-order equation for $\theta(s)$. Define
+\[
+T(s)=\lambda(s)\cos\theta(s)+\mu(s)\sin\theta(s),
+\]
+and
+\[
+N(s)=-\lambda(s)\sin\theta(s)+\mu(s)\cos\theta(s).
+\]
+From Eq.~\eqref{eq:system-theta},
+\[
+N(s)=\kappa\theta''(s).
+\]
+
+Differentiating $T$ gives
+\begin{align}
+T'
+&=
+\lambda'\cos\theta
+-\lambda\sin\theta\,\theta'
++
+\mu'\sin\theta
++
+\mu\cos\theta\,\theta'
+\nonumber\\
+&=
+P\sin\theta\cos\theta
+-
+P\cos\theta\sin\theta
++
+\left(-\lambda\sin\theta+\mu\cos\theta\right)\theta'
+\nonumber\\
+&=
+\kappa\theta''\theta'.
+\end{align}
+Hence
+\begin{equation}
+T(s)=\frac12\kappa(\theta')^2+C,
+\end{equation}
+where $C$ is a constant.
+
+At $s=D$, since $\theta'(D)=0$,
+\[
+T(D)
+=
+\lambda(D)\cos\Theta+\mu(D)\sin\Theta.
+\]
+Using
+\[
+\lambda(D)=\gla\cos\beta,
+\qquad
+\mu(D)=-\gla\sin\beta,
+\]
+we get
+\[
+T(D)
+=
+\gla\cos\beta\cos\Theta
+-
+\gla\sin\beta\sin\Theta
+=
+\gla\cos(\beta+\Theta).
+\]
+By the Young-Dupré equation,
+\[
+\gla\cos(\beta+\Theta)=-(\gls-\ggs)=-\Dg.
+\]
+Therefore,
+\begin{equation}
+T(s)=\frac12\kappa(\theta')^2-\Dg.
+\label{eq:T-expression}
+\end{equation}
+
+Now differentiate
+\[
+N=-\lambda\sin\theta+\mu\cos\theta.
+\]
+We obtain
+\begin{align}
+N'
+&=
+-\lambda'\sin\theta
+-\lambda\cos\theta\,\theta'
++
+\mu'\cos\theta
+-
+\mu\sin\theta\,\theta'
+\nonumber\\
+&=
+-P\sin^2\theta
+-
+P\cos^2\theta
+-
+\left(\lambda\cos\theta+\mu\sin\theta\right)\theta'
+\nonumber\\
+&=
+-P-T\theta'.
+\end{align}
+Since $N=\kappa\theta''$, this gives
+\[
+\kappa\theta'''=-P-T\theta'.
+\]
+Using Eq.~\eqref{eq:T-expression}, we obtain
+\begin{equation}
+\kappa\theta'''
++
+\frac12\kappa(\theta')^3
+-
+\Dg\,\theta'
++
+P
+=
+0.
+\label{eq:scalar-theta-ode}
+\end{equation}
+
+Thus, an equivalent scalar governing equation for the beam angle is
+\begin{equation}
+\boxed{
+\kappa\theta'''
++
+\frac12\kappa(\theta')^3
+-
+(\gls-\ggs)\theta'
++
+P
+=
+0.
+}
+\end{equation}
+
+This scalar equation is useful analytically, but for numerical shooting the coupled first-order system in Eq.~\eqref{eq:first-order-system} is usually more convenient.
+
+\section{Nondimensionalization}
+
+The project asks us to study the dependence of the shape on the nondimensionalized liquid-air interfacial tension. A natural length scale is
+\[
+\ell = \sqrt{A}.
+\]
+Define nondimensional variables
+\[
+\bar{s}=\frac{s}{\ell},
+\qquad
+\bar{x}=\frac{x}{\ell},
+\qquad
+\bar{y}=\frac{y}{\ell},
+\qquad
+\bar{D}=\frac{D}{\ell}.
+\]
+The natural dimensionless capillary parameter is
+\begin{equation}
+\Gamma=\frac{\gla A}{\kappa}
+=
+\frac{\gla \ell^2}{\kappa}.
+\label{eq:dimensionless-gamma}
+\end{equation}
+Similarly, define
+\[
+\bar{P}=\frac{P\ell^3}{\kappa},
+\qquad
+\bar{\lambda}=\frac{\lambda\ell^2}{\kappa},
+\qquad
+\bar{\mu}=\frac{\mu\ell^2}{\kappa}.
+\]
+
+Dropping bars for notational simplicity, the nondimensional first-order system becomes
+\begin{align}
+x' &= \cos\theta,\\
+y' &= \sin\theta,\\
+\theta' &= m,\\
+m' &= -\lambda\sin\theta+\mu\cos\theta,\\
+\lambda' &= P\sin\theta,\\
+\mu' &= -P\cos\theta.
+\end{align}
+The dimensionless Laplace condition is
+\begin{equation}
+P=\frac{\Gamma\sin\beta}{x(D)}.
+\end{equation}
+The dimensionless endpoint force conditions are
+\begin{equation}
+\lambda(D)=\Gamma\cos\beta,
+\qquad
+\mu(D)=-\Gamma\sin\beta.
+\end{equation}
+The Young-Dupré equation remains
+\begin{equation}
+\gls-\ggs+\gla\cos\left[\beta+\theta(D)\right]=0,
+\end{equation}
+or, equivalently, if the equilibrium contact angle $\alpha$ is prescribed,
+\begin{equation}
+\alpha=\beta+\theta(D).
+\end{equation}
+
+In simulations, one may set
+\[
+A=1,
+\qquad
+\kappa=1,
+\]
+so that
+\[
+\Gamma=\gla.
+\]
+Then varying $\gla$ is equivalent to varying the nondimensional elastocapillary parameter
+\[
+\frac{\gla A}{\kappa}.
+\]
+
+\section{Summary of the theoretical result}
+
+The equilibrium shape of the wetted elastic beam is determined by the coupled elastocapillary system
+\begin{align}
+x' &= \cos\theta,\\
+y' &= \sin\theta,\\
+\theta' &= m,\\
+m' &= \frac{-\lambda\sin\theta+\mu\cos\theta}{\kappa},\\
+\lambda' &= P\sin\theta,\\
+\mu' &= -P\cos\theta,
+\end{align}
+with
+\[
+x(0)=0,
+\qquad
+y(0)=0,
+\qquad
+\theta(0)=0,
+\]
+and
+\[
+m(D)=0,
+\qquad
+\lambda(D)=\gla\cos\beta,
+\qquad
+\mu(D)=-\gla\sin\beta.
+\]
+The droplet variables are constrained by
+\[
+P=\frac{\gla\sin\beta}{x(D)},
+\]
+\[
+\gls-\ggs+\gla\cos\left[\beta+\theta(D)\right]=0,
+\]
+and
+\[
+\int_0^D x(s)y'(s)\dd s
++
+\frac12 x(D)^2
+\frac{\beta-\cos\beta\sin\beta}{\sin^2\beta}
+=
+\frac{A}{2}.
+\]
+
+The same problem can also be expressed through the scalar angle equation
+\[
+\kappa\theta'''
++
+\frac12\kappa(\theta')^3
+-
+(\gls-\ggs)\theta'
++
+P
+=
+0.
+\]
+Together with the geometric and boundary conditions, this equation governs the bending of the elastic beam by the liquid droplet.
+
+\end{document}

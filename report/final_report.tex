@@ -1,0 +1,701 @@
+\documentclass[11pt]{article}
+
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath, amssymb, bm, mathtools, mathrsfs}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{hyperref}
+\hypersetup{hidelinks,hypertexnames=false}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{float}
+
+\graphicspath{{../results/figures/}{../results/benchmarks/}}
+
+\newcommand{\dd}{\,\mathrm d}
+\newcommand{\gla}{\gamma_{gl}}
+\newcommand{\gls}{\gamma_{ls}}
+\newcommand{\ggs}{\gamma_{gs}}
+\newcommand{\Dg}{\Delta\gamma}
+\newcommand{\halfA}{\mathcal A}
+
+\lstset{
+  basicstyle=\ttfamily\small,
+  frame=single,
+  breaklines=true,
+  columns=fullflexible
+}
+
+\title{\textbf{Elastocapillarity: Bending of an Elastic Beam by a Liquid Drop}}
+\author{Wing Huang}
+\date{May 2026}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+This project studies a minimal elastocapillary model in which a liquid droplet bends an inextensible elastic beam.  The liquid-air interface is assumed to be a circular arc, gravity is neglected, and the system is translationally invariant in the out-of-plane direction.  Starting from an energy functional with bending, interfacial, and area-constraint terms, I derive the Laplace pressure relation, the Young-Dupre contact-angle equation, the coupled Euler-Lagrange equations for the beam, and the boundary conditions.  I then solve the resulting nonlinear boundary-value problem by shooting with six unknown scalar parameters.  The accompanying Python, C++, and ARM64-assembly-backed codes provide interactive visualization, reproducible parameter scans, and report figures.  In addition to the free-contact branch, I implement the pinned full-wetting extension and compare the normalized tip distance $\delta/L$ versus $S/L^2$ with Figure 4 of Py et al. \cite{py2007}.
+\end{abstract}
+
+\section{Introduction}
+
+Elastocapillarity describes the coupling between capillary forces and elastic deformation.  It is important whenever surface forces compete with bending forces, especially at small length scales.  Everyday examples include wet hair bundling and droplets deforming fibers; engineered examples include self-assembly and capillary origami.  In capillary origami, a droplet placed on a thin elastic sheet can wrap the sheet into a three-dimensional structure \cite{py2007}.  The full three-dimensional problem is complicated, so the PHYS 141 project asks for a reduced two-dimensional strip model inspired by this physics \cite{phys141handout}.
+
+The goal here is to implement the model carefully rather than to build a visual mockup.  The numerical solver used in the app and scripts is the same shooting solver described in the theory below.  The 3D view in the app is only a translational extrusion of the 2D solution, matching the simplified model assumption.
+
+\section{Geometry and Assumptions}
+
+The beam is inextensible and symmetric about the vertical axis through the center of the droplet.  I solve only the right half of the wetted beam, $0\le s\le D$, where $s$ is arclength.  The beam centerline is
+\[
+\bm{x}(s)=(x(s),y(s)),
+\qquad
+x'(s)=\cos\theta(s),
+\qquad
+y'(s)=\sin\theta(s).
+\]
+The origin is at the midpoint of the wetted region:
+\[
+x(0)=0,\qquad y(0)=0,\qquad \theta(0)=0.
+\]
+At the contact point,
+\[
+X=x(D),\qquad Y=y(D),\qquad \Theta=\theta(D).
+\]
+The liquid-air interface is a circular arc.  If $\beta$ is the angle used in the handout, then
+\[
+r=\frac{X}{\sin\beta},
+\qquad
+\alpha=\beta+\Theta,
+\]
+where $\alpha$ is the physical Young-Dupre contact angle.  The right-half liquid-air length is
+\[
+\frac{l_{gl}}{2}=r\beta=X\frac{\beta}{\sin\beta}.
+\]
+The right-half droplet area is
+\begin{equation}
+\halfA
+=
+\int_0^D x(s)y'(s)\dd s
++
+\frac12X^2
+\frac{\beta-\cos\beta\sin\beta}{\sin^2\beta}.
+\label{eq:area}
+\end{equation}
+The constraint is $\halfA=A/2$.
+
+\section{Energy Functional}
+
+The non-wetted part of the beam is straight because its end is free and no force acts on it.  Therefore only the wetted region contributes to the bending energy.  After removing the constant $\ggs L$, the right-half Lagrangian is
+\begin{align}
+\mathscr L[\theta,D,\beta,P]
+&=
+\frac12\kappa\int_0^D(\theta')^2\dd s
++(\gls-\ggs)D
++\gla X\frac{\beta}{\sin\beta}
+\nonumber\\
+&\quad
+-P\left[
+\int_0^D x(s)y'(s)\dd s
++\frac12X^2
+\frac{\beta-\cos\beta\sin\beta}{\sin^2\beta}
+-\frac{A}{2}
+\right].
+\label{eq:energy}
+\end{align}
+Here $\kappa$ is the bending rigidity, $\gla$ is the liquid-air surface tension, and $P$ is the pressure-difference Lagrange multiplier.
+
+\section{Laplace Relation}
+
+During the variation with respect to $\beta$, the beam shape and $D$ are fixed, so $X=x(D)$ is fixed.  Define
+\[
+f(\beta)=\frac{\beta}{\sin\beta},
+\qquad
+h(\beta)=\frac{\beta-\cos\beta\sin\beta}{\sin^2\beta}.
+\]
+The $\beta$-dependent terms in \eqref{eq:energy} are
+\[
+\gla X f(\beta)-\frac12PX^2h(\beta).
+\]
+Since
+\[
+f'(\beta)=\frac{\sin\beta-\beta\cos\beta}{\sin^2\beta},
+\qquad
+h'(\beta)=\frac{2(\sin\beta-\beta\cos\beta)}{\sin^3\beta},
+\]
+the stationarity condition $\partial\mathscr L/\partial\beta=0$ gives
+\[
+0=\gla X\frac{\sin\beta-\beta\cos\beta}{\sin^2\beta}
+-PX^2\frac{\sin\beta-\beta\cos\beta}{\sin^3\beta}.
+\]
+For a non-degenerate arc,
+\begin{equation}
+P=\frac{\gla\sin\beta}{X}=\frac{\gla}{r}.
+\label{eq:laplace}
+\end{equation}
+This is the two-dimensional Laplace pressure relation.
+
+\section{Young-Dupre Relation}
+
+The variation with respect to the contact position $D$ must include the endpoint changes
+\[
+\frac{\dd X}{\dd D}=x'(D)=\cos\Theta,
+\qquad
+\frac{\dd Y}{\dd D}=y'(D)=\sin\Theta.
+\]
+Differentiating \eqref{eq:energy} with respect to $D$ gives
+\begin{align}
+\frac{\partial \mathscr L}{\partial D}
+&=
+\frac12\kappa[\theta'(D)]^2
++\Dg
++\gla\frac{\beta}{\sin\beta}\cos\Theta
+\nonumber\\
+&\quad
+-P\left[
+X\sin\Theta
++X\cos\Theta
+\frac{\beta-\cos\beta\sin\beta}{\sin^2\beta}
+\right],
+\end{align}
+where $\Dg=\gls-\ggs$.  The natural free-moment condition is $\theta'(D)=0$.  Using the Laplace relation \eqref{eq:laplace}, the stationarity condition reduces to
+\[
+0=\Dg+\gla(\cos\beta\cos\Theta-\sin\beta\sin\Theta).
+\]
+Thus
+\begin{equation}
+\gls-\ggs+\gla\cos[\beta+\theta(D)]=0.
+\label{eq:young}
+\end{equation}
+With $\alpha=\beta+\theta(D)$, this is the Young-Dupre equation.
+
+\section{Augmented Euler-Lagrange Equations}
+
+Because $x$ and $y$ depend on $\theta$, it is cleaner to impose inextensibility with Lagrange multipliers $\lambda(s)$ and $\mu(s)$:
+\begin{align}
+\mathscr L'
+&=\mathscr L
+-\int_0^D
+\left[
+\lambda(s)(x'-\cos\theta)
++\mu(s)(y'-\sin\theta)
+\right]\dd s.
+\end{align}
+Independent variations with respect to $\theta$, $x$, and $y$ give
+\begin{align}
+\kappa\theta''&=-\lambda\sin\theta+\mu\cos\theta,\\
+\lambda'&=P\sin\theta,\\
+\mu'&=-P\cos\theta.
+\end{align}
+Defining $m=\theta'$, the first-order system used numerically is
+\begin{equation}
+\boxed{
+\begin{aligned}
+x' &= \cos\theta,\\
+y' &= \sin\theta,\\
+\theta' &= m,\\
+m' &= \frac{-\lambda\sin\theta+\mu\cos\theta}{\kappa},\\
+\lambda' &= P\sin\theta,\\
+\mu' &= -P\cos\theta.
+\end{aligned}}
+\label{eq:firstorder}
+\end{equation}
+
+\section{Boundary Conditions and Constraints}
+
+The symmetry conditions at $s=0$ are
+\[
+x(0)=0,\qquad y(0)=0,\qquad \theta(0)=0.
+\]
+The contact-point endpoint conditions are
+\begin{equation}
+m(D)=0,
+\qquad
+\lambda(D)=\gla\cos\beta,
+\qquad
+\mu(D)=-\gla\sin\beta.
+\label{eq:endpointbc}
+\end{equation}
+The remaining scalar constraints are
+\begin{align}
+P&=\frac{\gla\sin\beta}{x(D)},\\
+\beta+\theta(D)&=\alpha,\\
+\int_0^D x(s)y'(s)\dd s
++\frac12x(D)^2
+\frac{\beta-\cos\beta\sin\beta}{\sin^2\beta}
+&=\frac{A}{2}.
+\end{align}
+
+\section{Nondimensionalization}
+
+The handout asks for variation with respect to
+\[
+\Gamma=\frac{\gla A}{\kappa}.
+\]
+Using $\sqrt{A}$ as the length scale and $\kappa/A$ as the force scale gives the same dimensionless system as \eqref{eq:firstorder}, with $\Gamma$ replacing $\gla$ when $A=\kappa=1$.  In the simulations I set
+\[
+A=1,\qquad \kappa=1,
+\qquad \Gamma=\gla.
+\]
+
+For comparison with Py et al. Figure 4, the more natural length scale is the full rod length, denoted here by $L_r$ to avoid confusion with the half-length convention used earlier.  The plotted variables are
+\[
+\frac{S}{L_r^2}=\frac{A}{L_r^2},
+\qquad
+\frac{\delta}{L_r}=\frac{2x(D)}{L_r},
+\qquad
+\hat\gamma=\frac{\gla L_r^2}{\kappa}.
+\]
+Since $L_{EC}=\sqrt{\kappa/\gla}$, the two Py et al. panels correspond to
+\[
+\hat\gamma=(L_r/L_{EC})^2:
+\qquad
+L_r/L_{EC}=3.4 \Rightarrow \hat\gamma=11.56,
+\qquad
+L_r/L_{EC}=4.0 \Rightarrow \hat\gamma=16.
+\]
+
+\section{Numerical Method}
+
+For prescribed $\Gamma$, $\alpha$, $A$, and $\kappa$, the shooting unknowns are
+\[
+\bm q=(m_0,\lambda_0,\mu_0,P,D,\beta).
+\]
+The ODE system \eqref{eq:firstorder} is integrated from
+\[
+x(0)=y(0)=\theta(0)=0,
+\qquad
+m(0)=m_0,\quad \lambda(0)=\lambda_0,\quad \mu(0)=\mu_0.
+\]
+The residual vector is exactly the one requested in the handout:
+\[
+\bm R(\bm q)=
+\begin{pmatrix}
+m(D)\\
+\lambda(D)-\gla\cos\beta\\
+\mu(D)+\gla\sin\beta\\
+P-\gla\sin\beta/x(D)\\
+\beta+\theta(D)-\alpha\\
+\halfA-A/2
+\end{pmatrix}.
+\]
+The code minimizes a scaled version of $\bm R$ using \texttt{scipy.optimize.least\_squares}.  For each trial shooting vector, the Python implementation integrates the ODE with SciPy's \texttt{DOP853}, an explicit high-order Runge-Kutta method with adaptive step size and local error control.  The C++ implementation uses an adaptive Dormand-Prince embedded RK5(4) method.  The ARM64 assembly backend evaluates the same ODE right-hand side, the Dormand-Prince stages, and the normal-equation kernel used inside the least-squares loop; the nonlinear damping, bounds, and continuation logic remain in C++.
+
+The solver enforces $D>0$, $x(D)>0$, and $10^{-5}<|\beta|<\pi-10^{-5}$.  In the original upper-meniscus branch $\beta>0$ and therefore $P>0$.  I now also allow the signed branch $\beta<0$, for which the liquid-air arc is concave upward and the pressure multiplier is negative.  A rigid-substrate small-deflection estimate supplies the fallback initial guess for the upper branch, while separate negative-$\beta$ guesses are used for the lower branch.  Parameter scans use continuation: the converged solution at one $\Gamma$ initializes the next one.  If the residual remains too large, the point is marked as failed and is not used to draw a smooth curve.
+
+\subsection{Signed Meniscus Branch for Concave-Up Interfaces}
+
+The first version of the code implicitly assumed that the liquid-air circular arc always bulged upward.  In the notation above this means $0<\beta<\pi$, with
+\[
+P=\gla\frac{\sin\beta}{X}>0.
+\]
+That convention cannot represent the concave-up liquid interface shown in Py et al. Figure 4, because that interface has the opposite signed curvature.  The fix is not to change the beam ODE, but to make the meniscus angle signed.
+
+Let
+\[
+\sigma=\operatorname{sgn}\beta,\qquad b=|\beta|,\qquad R=\frac{X}{\sin b}.
+\]
+The circular meniscus through the two contact points can be written as
+\begin{equation}
+x_l(\phi)=R\sin\phi,\qquad
+y_l(\phi)=Y+\sigma R(\cos\phi-\cos b),
+\qquad -b\le \phi\le b .
+\label{eq:signedarc}
+\end{equation}
+For $\sigma=+1$ this is the old upper cap.  For $\sigma=-1$ the midpoint of the interface lies below the contact chord, so the plotted interface is concave upward.  The same analytic area function can be reused because
+\[
+h(\beta)=\frac{\beta-\cos\beta\sin\beta}{\sin^2\beta}
+\]
+is odd in $\beta$.  Thus the right-half area is
+\begin{equation}
+\halfA
+=
+\int_0^D x(s)y'(s)\dd s
++\frac12X^2 h(\beta),
+\qquad -\pi<\beta<\pi,\quad \beta\ne0.
+\label{eq:signedarea}
+\end{equation}
+Repeating the $\beta$ variation gives the signed Laplace relation
+\begin{equation}
+P=\gla\frac{\sin\beta}{X}.
+\label{eq:signedlaplace}
+\end{equation}
+The endpoint force balance becomes
+\begin{equation}
+m(D)=0,\qquad
+\lambda(D)=\gla\cos\beta,\qquad
+\mu(D)=-\gla\sin\beta,
+\label{eq:signedendpoint}
+\end{equation}
+and the contact-angle residual remains
+\begin{equation}
+\theta(D)+\beta-\alpha=0.
+\label{eq:signedyoung}
+\end{equation}
+The numerical residual therefore keeps exactly the same algebraic form as before, but $\beta$ and $P$ are now allowed to be negative.  In the C++/ARM64 implementation this did not require changing the assembly ODE kernel: the kernel already evaluates $P\sin\theta$ and $-P\cos\theta$, so a negative pressure multiplier automatically reverses the distributed load.
+
+\subsection{Pinned Full-Wetting Solver}
+
+The Py et al. comparison uses the extension where the liquid wets the whole rod and the contact points are pinned at the tips.  In this case $D=L_r/2$ is fixed, so the Young-Dupre contact-angle equation is not imposed.  The unknown vector keeps the same layout,
+\[
+\bm q_p=(m_0,\lambda_0,\mu_0,P,D,\beta),
+\]
+but the fifth residual pins the arclength:
+\[
+\bm R_p(\bm q_p)=
+\begin{pmatrix}
+m(D)\\
+\lambda(D)-\gla\cos\beta\\
+\mu(D)+\gla\sin\beta\\
+P-\gla\sin\beta/x(D)\\
+D-L_r/2\\
+\halfA-A/2
+\end{pmatrix}.
+\]
+For each prescribed pair $(S/L_r^2,\hat\gamma)$, the code converts back to $A$ and $\gla$, solves this residual by shooting, and reports $\delta/L_r=2x(D)/L_r$.
+
+\section{Program Design}
+
+All three solver backends (Python, C++, and ARM64 assembly) live in a single project folder.  The implementation is organized as follows:
+\begin{itemize}
+\item \texttt{src\_py/src/elastocapillary\_solver.py}: ODE system, shooting residual, continuation scan, pinned full-wetting solver, and an optional \texttt{solve\_bvp} reference helper.
+\item \texttt{src\_py/src/geometry.py}: signed circular arc, spherical-cap helper formulas, area/volume geometry, mirroring, and droplet polygon geometry.
+\item \texttt{src\_py/src/plotting.py}: Plotly app figures and Matplotlib report figures.
+\item \texttt{src\_py/src/paper\_compare.py}: metadata, the small-$\Gamma$ formula from Neukirch et al., and optional local crops of comparison figures.
+\item \texttt{src/solver.cpp}, \texttt{src/geometry.cpp}, and \texttt{include/elastocapillary/}: C++17 versions of the shooting and pinned-contact solvers.
+\item \texttt{src/ode\_rhs\_arm64.S}: ARM64 assembly kernels for the ODE right-hand side, the Dormand-Prince stage update, and the least-squares normal equations.
+\item \texttt{apps/elastocapillary\_cli.cpp}: command-line interface for the C++ and assembly backends with JSON output, used by the app and the benchmark.
+\item \texttt{app.py}: Streamlit interface with a Python/C++/assembly solver selector, 2D and 3D visualization, scalar diagnostics, CSV export, PNG export, and optional scans.
+\item \texttt{scripts/generate\_report\_figures.py}: reproducibly generates all figures used in this report.
+\item \texttt{scripts/run\_parameter\_scan.py}: writes the free-contact and Py-Figure-4 scan CSV files.
+\item \texttt{scripts/benchmark\_backends.py}: benchmarks the Python, C++, and assembly backends and produces the timing figure.
+\end{itemize}
+
+\section{Why C++ and ARM64 Assembly Versions}
+
+The original Python solver is the most convenient version for deriving, testing, and visualizing the model.  It uses SciPy's mature nonlinear least-squares and adaptive ODE tools, so it is the safest environment for exploring the mathematics.  However, the shooting method repeatedly integrates the same seven-variable ODE while estimating residual sensitivities, and this repeated numerical kernel becomes the dominant cost during scans and interactive slider changes.
+
+For that reason I implemented two faster native versions.  The C++ version removes much of the Python interpreter overhead, stores the solver state in fixed-size arrays, and uses an adaptive Dormand-Prince RK5(4) integrator directly inside the nonlinear shooting loop.  The ARM64 assembly backend keeps the same C++ control logic for bounds, damping, convergence checks, and branch continuation, but replaces the hottest low-level operations: the ODE right-hand side, the Dormand-Prince stage update, and the least-squares normal-equation accumulation.  This split keeps the algorithm readable while accelerating the kernels that are executed many thousands of times.
+
+Figure~\ref{fig:backendbenchmark} shows a small reproducible benchmark generated by \texttt{scripts/benchmark\_backends.py}.  For the representative case $\Gamma=1$, $\alpha=90^\circ$, and 350 output points, the median solver times were 14.42 ms for Python/SciPy, 6.38 ms for C++, and 0.84 ms for the ARM64 assembly backend.  These timings are warm command-line solver-kernel measurements, so they exclude Streamlit rendering overhead and Python allocation tracing.  In the interactive app, the displayed Python solve time can be much larger when allocation tracking is enabled, while the assembly solver time remains close to the native-kernel value; the separate assembly wall time also includes subprocess startup.  Thus the C++ version was about $2.3\times$ faster than Python in the command-line benchmark, while the assembly-backed version was about $17.2\times$ faster than Python and $7.6\times$ faster than the pure C++ backend on this machine.  The exact factors are hardware-dependent, but the result explains why compiled and assembly kernels are useful for interactive exploration and dense parameter scans.
+
+\begin{figure}[H]
+\centering
+\IfFileExists{../results/benchmarks/backend_benchmark.png}{%
+\includegraphics[width=0.88\linewidth]{backend_benchmark.png}}{%
+\fbox{\parbox{0.82\linewidth}{Run \texttt{python scripts/benchmark\_backends.py} to create this figure.}}}
+\caption{Backend timing benchmark for the same shooting solve.  Native timings use the solver time reported inside the C++ executable, excluding subprocess startup.}
+\label{fig:backendbenchmark}
+\end{figure}
+
+\section{Results}
+
+Figure~\ref{fig:shape2d} shows a representative computed equilibrium.  The blue curve is the wetted beam, the dashed gray extension is the dry straight beam, and the circular arc is the liquid-air interface.
+
+\begin{figure}[H]
+\centering
+\IfFileExists{../results/figures/equilibrium_shape_2d.png}{%
+\includegraphics[width=0.74\linewidth]{equilibrium_shape_2d.png}}{%
+\fbox{\parbox{0.74\linewidth}{Run \texttt{python scripts/generate\_report\_figures.py} to create this figure.}}}
+\caption{Representative 2D equilibrium shape.}
+\label{fig:shape2d}
+\end{figure}
+
+The Streamlit app also displays the translationally invariant 3D extrusion shown in Figure~\ref{fig:shape3d}.  This is a visualization of the simplified 2D model, not a full 3D capillary-origami computation.
+
+\begin{figure}[H]
+\centering
+\IfFileExists{../results/figures/extruded_3d_view.png}{%
+\includegraphics[width=0.74\linewidth]{extruded_3d_view.png}}{%
+\fbox{\parbox{0.74\linewidth}{Run \texttt{python scripts/generate\_report\_figures.py} to create this figure.}}}
+\caption{Static rendering of the extruded 3D view.}
+\label{fig:shape3d}
+\end{figure}
+
+Figure~\ref{fig:examples} shows the increasing deformation at fixed $\alpha=90^\circ$ as $\Gamma$ grows.  Higher liquid-air tension increases the capillary force relative to bending stiffness, causing a larger contact-point angle $\theta(D)$.
+
+\begin{figure}[H]
+\centering
+\IfFileExists{../results/figures/example_shapes.png}{%
+\includegraphics[width=0.95\linewidth]{example_shapes.png}}{%
+\fbox{\parbox{0.9\linewidth}{Run \texttt{python scripts/generate\_report\_figures.py} to create this figure.}}}
+\caption{Equilibrium shapes for several $\Gamma$ values at $\alpha=90^\circ$.}
+\label{fig:examples}
+\end{figure}
+
+Changing $\alpha$ changes both the circular meniscus geometry and the endpoint force direction.  Figure~\ref{fig:angleshapes} shows typical shapes at $\Gamma=1$.
+
+\begin{figure}[H]
+\centering
+\IfFileExists{../results/figures/contact_angle_shapes.png}{%
+\includegraphics[width=0.95\linewidth]{contact_angle_shapes.png}}{%
+\fbox{\parbox{0.9\linewidth}{Run \texttt{python scripts/generate\_report\_figures.py} to create this figure.}}}
+\caption{Equilibrium shapes for several contact angles at $\Gamma=1$.}
+\label{fig:angleshapes}
+\end{figure}
+
+Representative converged numerical values are:
+\begin{table}[H]
+\centering
+\begin{tabular}{ccccccc}
+\toprule
+$\Gamma$ & $\alpha$ & $\theta(D)$ & $\beta$ & $D$ & $x(D)$ & $P$\\
+& [deg] & [rad] & [rad] & & & \\
+\midrule
+0.2 & 90 & 0.0439 & 1.5269 & 0.8112 & 0.8108 & 0.2464\\
+1.0 & 90 & 0.2563 & 1.3145 & 0.8744 & 0.8605 & 1.1242\\
+2.0 & 90 & 0.7062 & 0.8646 & 1.0061 & 0.8869 & 1.7158\\
+1.0 & 60 & 0.4259 & 0.6213 & 1.1754 & 1.1236 & 0.5181\\
+1.0 & 120 & 0.0976 & 1.9968 & 0.5846 & 0.5832 & 1.5614\\
+1.0 & 150 & 0.0143 & 2.6037 & 0.2935 & 0.2935 & 1.7455\\
+\bottomrule
+\end{tabular}
+\caption{Representative solver outputs for $A=\kappa=1$.}
+\end{table}
+
+The scan in Figure~\ref{fig:scan} plots $\theta(D)$ against $\Gamma$ for several contact angles.  To make the curve look like Neukirch et al. Figure 3, this plot is not generated by simply stepping $\Gamma$ forward.  Instead, the code prescribes a sequence of target values of $\theta(D)$ and solves for the corresponding $\Gamma$.  This continuation parameter can pass through folds where $\Gamma$ is not a single-valued parameter, so the high-inclination arches are visible.
+
+\begin{figure}[H]
+\centering
+\IfFileExists{../results/figures/thetaD_vs_Gamma.png}{%
+\includegraphics[width=0.82\linewidth]{thetaD_vs_Gamma.png}}{%
+\fbox{\parbox{0.8\linewidth}{Run \texttt{python scripts/generate\_report\_figures.py} to create this figure.}}}
+\caption{Contact-point inclination $\theta(D)$ as a function of $\Gamma$ for several prescribed contact angles.}
+\label{fig:scan}
+\end{figure}
+
+\section{Comparison with Neukirch, Antkowiak, and Marigo}
+
+Neukirch, Antkowiak, and Marigo derive a closely related variational model for a flexible beam wetted by a liquid drop \cite{neukirch2013}.  Their Figure 3 plots the contact-point inclination $\theta(\tilde D)$ versus the nondimensional surface tension
+\[
+\tilde\gamma=\frac{A\gamma w}{YI}.
+\]
+Since the bending rigidity per unit width is $\kappa=YI/w$, this is the same nondimensional group used here:
+\[
+\tilde\gamma=\frac{\gamma A}{\kappa}=\Gamma.
+\]
+Their wetting angle $\theta_Y$ corresponds to $\alpha=\beta+\theta(D)$ in this report.
+
+The most reliable quantitative comparison available without digitizing the figure is the small-$\Gamma$ asymptotic result printed below their Figure 3:
+\begin{equation}
+\theta(D)
+=
+\Gamma
+\frac{\sin^3\alpha}{3(\alpha-\sin\alpha\cos\alpha)}
++O(\Gamma^2).
+\label{eq:smallgamma}
+\end{equation}
+Figure~\ref{fig:comparison} overlays this prediction with the present theta-parameterized branch tracing on the same paper-scale vertical range.  The agreement in initial slope is good, which verifies that the nondimensionalization and contact-angle convention are consistent.  The larger-$\Gamma$ branch shape is now qualitatively similar to the folded curves in the paper, although I still do not claim exact digitized agreement.
+
+\begin{figure}[H]
+\centering
+\IfFileExists{../results/figures/comparison_asymptote.png}{%
+\includegraphics[width=0.82\linewidth]{comparison_asymptote.png}}{%
+\fbox{\parbox{0.8\linewidth}{Run \texttt{python scripts/generate\_report\_figures.py} to create this figure.}}}
+\caption{Comparison with the small-$\Gamma$ asymptotic formula reported by Neukirch et al.}
+\label{fig:comparison}
+\end{figure}
+
+I attempted a local crop of Figure 3 from the provided PDF for visual reference.  It is included in Figure~\ref{fig:paperfig} if extraction succeeded.  I did not perform exact digitization of the curves, so I do not claim point-by-point numerical agreement.
+
+\begin{figure}[H]
+\centering
+\IfFileExists{../results/figures/neukirch_figure3_crop.png}{%
+\includegraphics[width=0.82\linewidth]{neukirch_figure3_crop.png}}{%
+\fbox{\parbox{0.8\linewidth}{Local crop of Neukirch et al. Figure 3 was not generated.}}}
+\caption{Crop of Figure 3 from the provided Neukirch et al.}
+\label{fig:paperfig}
+\end{figure}
+
+Qualitatively, both models show strong dependence on the prescribed contact angle and folded equilibrium branches when the deformation is large.  Differences at larger $\Gamma$ can come from several sources: finite numerical continuation range, the approach to the small-$\beta$ limit, different sign conventions for internal force multipliers, and the use of theta-parameterized continuation rather than a full pseudo-arclength continuation.  The code therefore reports nonconverged points honestly instead of forcing artificial continuation.
+
+\section{Comparison with Py et al. Figure 4}
+
+Figure~\ref{fig:pyfig4computed} shows the pinned full-wetting scan in the same nondimensional variables used by Py et al. \cite{py2007}.  The two panels use $L_r/L_{EC}=3.4$ and $L_r/L_{EC}=4.0$, or equivalently $\gla L_r^2/\kappa=11.56$ and $16$.  The computed quantity is the distance between the two rod tips,
+\[
+\delta = 2x(D),
+\]
+normalized by the full rod length $L_r$.
+
+\begin{figure}[H]
+\centering
+\IfFileExists{../results/figures/py_fig4_pinned_scan.png}{%
+\includegraphics[width=0.72\linewidth]{py_fig4_pinned_scan.png}}{%
+\fbox{\parbox{0.72\linewidth}{Run \texttt{python scripts/generate\_report\_figures.py} to create this figure.}}}
+\caption{Pinned-contact computation in the variables of Py et al. Figure 4.  Open markers denote points whose residual did not meet the plotting tolerance and are not used for the main curve interpretation.}
+\label{fig:pyfig4computed}
+\end{figure}
+
+For direct visual reference, Figure~\ref{fig:pyfig4paper} shows the local crop of Py et al. Figure 4 from the provided PRL PDF.
+
+\begin{figure}[H]
+\centering
+\IfFileExists{../results/figures/py_figure4_crop.png}{%
+\includegraphics[width=0.72\linewidth]{py_figure4_crop.png}}{%
+\fbox{\parbox{0.72\linewidth}{Local crop of Py et al. Figure 4 was not generated.}}}
+\caption{Crop of Figure 4 from Py et al. \cite{py2007}.}
+\label{fig:pyfig4paper}
+\end{figure}
+
+The comparison is qualitative but captures the main transition described in the PRL paper.  For $L_r/L_{EC}=3.4$, which is just below the quoted 2D critical value, the rod bends as the drop area is reduced and then trends back toward an open configuration.  For $L_r/L_{EC}=4.0$, the stronger effective capillary forcing drives the tips much closer together, matching the complete-wrapping trend in the lower panel of Py et al. Figure 4.  The remaining differences are expected because this project uses a simple shooting continuation rather than a full pseudo-arclength branch tracker, so points near folds and near the small-$\beta$ limit are numerically delicate.
+
+\section{Axisymmetric Two-Dimensional Sheet Extension}
+
+The strip model above is a two-dimensional cross-section of a liquid drop on a one-dimensional elastic rod.  A natural next approximation to a real three-dimensional droplet is an axisymmetric elastic sheet.  The sheet is a surface of revolution, so a two-dimensional material surface can still be represented by a one-dimensional meridian curve in polar coordinates.  Let
+\[
+\bm X(s,\varphi)=
+\bigl(\rho(s)\cos\varphi,\rho(s)\sin\varphi,z(s)\bigr),
+\qquad 0\le\varphi<2\pi,
+\]
+where $s$ is arclength along the meridian.  The inextensibility kinematics are
+\[
+\rho'=\cos\psi,\qquad z'=\sin\psi,
+\]
+where $\psi(s)$ is the meridian tangent angle.  The two principal curvatures of the axisymmetric sheet are
+\[
+k_s=\psi',
+\qquad
+k_\varphi=\frac{\sin\psi}{\rho},
+\qquad
+2H=k_s+k_\varphi.
+\]
+Figure~\ref{fig:axisymmetricstructure} shows the corresponding meridian picture and the three-dimensional surface obtained by rotating it about the symmetry axis.
+
+\begin{figure}[H]
+\centering
+\IfFileExists{../results/figures/axisymmetric_sheet_structure.png}{%
+\includegraphics[width=0.95\linewidth]{axisymmetric_sheet_structure.png}}{%
+\fbox{\parbox{0.84\linewidth}{Run \texttt{python scripts/generate\_report\_figures.py} to create this axisymmetric structure figure.}}}
+\caption{Axisymmetric extension of the strip model.  The left panel shows the polar-coordinate meridian $(\rho,z)$, including the elastic sheet meridian, the spherical liquid-air cap, and the contact radius $\rho_c$.  Rotating this meridian about the symmetry axis gives the two-dimensional elastic surface and three-dimensional droplet shown on the right.}
+\label{fig:axisymmetricstructure}
+\end{figure}
+
+If stretching is neglected and the Gaussian-curvature term is ignored or absorbed into boundary terms, the simplest bending energy is
+\begin{equation}
+E_b
+=
+\frac{B}{2}\int (2H)^2\,\dd A_s
+=
+\pi B\int_0^D
+\rho\left(\psi'+\frac{\sin\psi}{\rho}\right)^2\dd s,
+\label{eq:axisymbend}
+\end{equation}
+where $B$ is the bending modulus of the sheet and $\dd A_s=2\pi\rho\,\dd s$.
+
+The liquid volume replaces the cross-sectional area constraint.  The volume swept out by the wetted elastic surface is
+\begin{equation}
+V_{\mathrm{sheet}}
+=
+\pi\int_0^D \rho(s)^2 z'(s)\dd s.
+\label{eq:sheetvolume}
+\end{equation}
+With no gravity, the liquid-air interface has constant mean curvature.  Under the same axisymmetric assumption it is a spherical cap.  Using the same signed meniscus angle $\beta$ as in the corrected 1D model, define
+\[
+b=|\beta|,\qquad
+R_s=\frac{\rho_c}{\sin b},
+\qquad
+h_s=\operatorname{sgn}(\beta)R_s(1-\cos b),
+\qquad
+\rho_c=\rho(D).
+\]
+The spherical-cap surface area and signed volume are
+\begin{align}
+A_{gl}
+&=
+2\pi R_s^2(1-\cos b),
+\label{eq:sphericalarea}\\
+V_{\mathrm{cap}}
+&=
+\operatorname{sgn}(\beta)
+\frac{\pi h^2(3R_s-h)}{3},
+\qquad
+h=R_s(1-\cos b).
+\label{eq:sphericalvolume}
+\end{align}
+The full axisymmetric energy is therefore
+\begin{align}
+\mathcal E_{\mathrm{axi}}
+&=
+\pi B\int_0^D
+\rho\left(\psi'+\frac{\sin\psi}{\rho}\right)^2\dd s
++2\pi(\gls-\ggs)\int_0^D\rho\,\dd s
++\gla A_{gl}
+\nonumber\\
+&\quad
+-P\left[
+\pi\int_0^D \rho^2 z'\dd s
++V_{\mathrm{cap}}-V
+\right].
+\label{eq:axisymenergy}
+\end{align}
+This is the polar-coordinate analogue of \eqref{eq:energy}.  The important change is that the pressure now comes from two principal curvatures of the liquid-air surface:
+\begin{equation}
+P
+=
+\gla\left(\frac{1}{R_s}+\frac{1}{R_s}\right)\operatorname{sgn}(\beta)
+=
+2\gla\frac{\sin\beta}{\rho_c}.
+\label{eq:axisymlaplace}
+\end{equation}
+The factor of two is the main mathematical difference between a circular arc in the 1D strip model and a spherical interface in the 2D sheet model.
+
+The local Young-Dupre contact condition is unchanged in form:
+\begin{equation}
+\gls-\ggs+\gla\cos\alpha=0,
+\qquad
+\alpha=\psi(D)+\beta.
+\label{eq:axisymyoung}
+\end{equation}
+The capillary force at the circular contact line is now a force per circumference.  The resultant line-force components are proportional to
+\[
+2\pi\rho_c\gla\cos\beta
+\quad\text{and}\quad
+-2\pi\rho_c\gla\sin\beta,
+\]
+so the same signed-$\beta$ convention distinguishes upper and concave-up liquid surfaces.  A full numerical solver for \eqref{eq:axisymenergy} would use the first-order axisymmetric shell balance equations for meridional force, hoop force, shear force, and bending moment, with regularity conditions at $\rho=0$ and contact-line conditions at $s=D$.  The spherical-cap formulas \eqref{eq:sphericalarea}--\eqref{eq:axisymlaplace} have been added to the code as geometry helpers, while the existing shooting solver remains the 1D strip model.
+
+\section{Discussion}
+
+The physics is controlled by the competition between bending energy and surface energy.  When $\Gamma$ is small, bending is expensive compared with capillarity and the beam remains nearly flat.  As $\Gamma$ increases, the liquid-air surface tension and Laplace pressure generate larger endpoint and distributed loads, so the wetted part bends upward.  The contact angle controls the direction of the meniscus force and the geometry of the circular cap; lower contact angles tend to drive stronger bending and also make the small-$\beta$ numerical limit more important.
+
+The solver is intentionally conservative.  A failed nonlinear solve does not necessarily prove that no physical equilibrium exists; it means that this shooting formulation and continuation path did not find a residual-small solution.  A more advanced project could add pseudo-arclength continuation and branch switching to follow unstable Py-Figure-4 branches more cleanly.
+
+\section{Conclusion}
+
+This project constructs the elastocapillary energy, verifies the Laplace and Young-Dupre relations, derives the coupled ODE system and boundary conditions, and implements a real shooting-method solver in Python, C++, and an ARM64-assembly-backed native version.  The generated figures and app show how the beam-droplet shape varies with $\Gamma$ and contact angle.  The pinned full-wetting extension reproduces the main qualitative message of Py et al. Figure 4: below the critical rod length the rod reopens during drying, while above it the rod proceeds toward complete wrapping.
+
+\appendix
+\section{Shooting Algorithm Pseudocode}
+
+\begin{lstlisting}[language=Python]
+for alpha in contact_angles:
+    previous_solution = None
+    for Gamma in Gamma_values:
+        if previous_solution exists:
+            guess = rescale(previous_solution.unknowns, old_Gamma, Gamma)
+        else:
+            guess = flat_rigid_substrate_guess(Gamma, alpha)
+
+        minimize scaled_residual(guess)
+
+        if norm(residual) < tolerance:
+            save solution and use it for continuation
+        else:
+            save failed point but do not use it as continuation seed
+
+for L_over_LEC in [3.4, 4.0]:
+    gamma_hat = L_over_LEC**2
+    previous_solution = None
+    for area_ratio in decreasing_values_of_S_over_L2:
+        solve pinned_contact_residual(
+            area_ratio = area_ratio,
+            gamma_hat = gamma_hat,
+            initial_guess = previous_solution
+        )
+        save delta_over_L = 2*x(D)/L
+\end{lstlisting}
+
+\bibliographystyle{plain}
+\bibliography{references}
+
+\end{document}

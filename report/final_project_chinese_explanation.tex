@@ -1,0 +1,542 @@
+\documentclass[11pt]{ctexart}
+
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath, amssymb, bm, mathtools, mathrsfs}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{float}
+\usepackage{xcolor}
+\usepackage{hyperref}
+\usepackage{listings}
+
+\graphicspath{{../results/figures/}{../results/benchmarks/}}
+\hypersetup{hidelinks, hypertexnames=false}
+
+\newcommand{\dd}{\,\mathrm d}
+\newcommand{\gla}{\gamma_{\mathrm{gl}}}
+\newcommand{\gls}{\gamma_{\mathrm{ls}}}
+\newcommand{\ggs}{\gamma_{\mathrm{gs}}}
+\newcommand{\Dg}{\Delta\gamma}
+\newcommand{\halfA}{\mathcal A}
+
+\lstset{
+  basicstyle=\ttfamily\small,
+  frame=single,
+  breaklines=true,
+  columns=fullflexible
+}
+
+\title{\textbf{PHYS 141 Final Project 中文详细说明}\\
+\large Elastocapillarity: Bending of an Elastic Beam by a Liquid Drop}
+\author{基于 \texttt{final\_report.tex} 的中文讲解版}
+\date{2026 年 6 月}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+这份文档用中文解释原始英文报告 \texttt{final\_report.tex} 中的 final project。项目研究的是一个二维简化的弹毛细模型：液滴通过表面张力和 Laplace 压强使一根不可伸长弹性梁发生弯曲。报告从能量泛函出发，推导 Laplace 压强关系、Young--Dupr\'e 接触角条件、弹性梁的 Euler--Lagrange 方程、边界条件和数值 shooting residual；随后用 Python、C++ 和 ARM64 assembly 后端求解这个非线性边值问题，并和 Neukirch et al. 以及 Py et al. 的结果做定性比较。
+\end{abstract}
+
+\section{这份项目在做什么}
+
+这个 final project 的主题是 \emph{elastocapillarity}，也就是弹性和毛细作用之间的竞争。直观地说，一根很软的细梁或薄片遇到液滴时，液体表面张力会试图缩小液气界面；但弹性梁如果被弯曲，会付出弯曲能。最终形状就是这两类能量相互平衡后的结果。
+
+本项目不是做完整三维液滴包裹薄片的模拟，而是做课程 handout 中要求的二维 strip model。模型假设系统在纸面外方向平移不变，所以液滴截面是一条二维曲线，弹性体是一根不可伸长的二维梁。Streamlit app 里的 3D 图只是把二维解沿第三个方向挤出，用来帮助观察形状，并不是独立的三维 capillary-origami 求解。
+
+项目的主要目标可以概括为四件事：
+\begin{itemize}
+  \item 写出液滴--弹性梁系统的总能量，包括弯曲能、界面能和面积约束。
+  \item 对能量做变分，得到 Laplace law、Young--Dupr\'e law、梁的微分方程和端点边界条件。
+  \item 把推导出的边值问题变成可以计算的 shooting residual，并用数值方法求解。
+  \item 生成图像、参数扫描和论文比较，说明模型是否符合已知弹毛细物理。
+\end{itemize}
+
+\section{物理图像和建模假设}
+
+原问题是液滴使薄的弹性结构弯曲。为了让问题可推导、可计算，本项目采用以下简化：
+\begin{itemize}
+  \item \textbf{二维截面模型：}所有量都在二维平面内描述，纸面外方向平移不变。
+  \item \textbf{忽略重力：}液滴足够小，重力势能相对表面张力可以忽略。
+  \item \textbf{液气界面是圆弧：}没有重力时，恒定压强差对应恒定曲率，因此二维液气界面是圆弧。
+  \item \textbf{弹性梁不可伸长：}梁的弧长坐标 $s$ 保持不变，中心线满足 $x'=\cos\theta$ 和 $y'=\sin\theta$。
+  \item \textbf{左右对称：}液滴位于梁中央，只需求解右半边 $0\le s\le D$，左半边由镜像得到。
+  \item \textbf{干的部分是直线：}未被液滴润湿的梁段没有外力和弯矩，所以保持直线。
+\end{itemize}
+
+这些假设的好处是：原本复杂的自由边界问题被压缩成右半边弹性梁的一组常微分方程，再加上液气圆弧的几何约束。
+
+\section{几何变量}
+
+右半边梁的中心线写作
+\[
+\bm{x}(s)=(x(s),y(s)),\qquad 0\le s\le D.
+\]
+这里 $s$ 是弧长，$D$ 是从对称中心到接触点的润湿弧长。梁的切线角是 $\theta(s)$，因此不可伸长条件给出
+\[
+x'(s)=\cos\theta(s),\qquad y'(s)=\sin\theta(s).
+\]
+由于中心点是对称点，原点和初始方向取为
+\[
+x(0)=0,\qquad y(0)=0,\qquad \theta(0)=0.
+\]
+在右接触点处定义
+\[
+X=x(D),\qquad Y=y(D),\qquad \Theta=\theta(D).
+\]
+
+液气界面用圆弧描述。报告中使用 $\beta$ 表示圆弧几何角，物理接触角记作 $\alpha$。二者关系是
+\begin{equation}
+\alpha=\beta+\Theta.
+\label{eq:alpha-beta-theta-zh}
+\end{equation}
+也就是说，实验或 Young--Dupr\'e law 中的接触角 $\alpha$ 是液气界面相对于固体切线的角；而 $\beta$ 是圆弧相对于水平几何构型的角。梁在接触点已经转过 $\Theta$，所以两者相加。
+
+圆弧半径为
+\begin{equation}
+r=\frac{X}{\sin\beta},
+\end{equation}
+右半边液气界面的长度为
+\begin{equation}
+\frac{l_{\mathrm{gl}}}{2}=r\beta=X\frac{\beta}{\sin\beta}.
+\end{equation}
+
+右半边液滴面积由两部分组成：一部分来自梁曲线下方的几何积分，另一部分来自接触点上方的圆弧段面积：
+\begin{equation}
+\halfA
+=
+\int_0^D x(s)y'(s)\dd s
++
+\frac12X^2
+\frac{\beta-\cos\beta\sin\beta}{\sin^2\beta}.
+\label{eq:area-zh}
+\end{equation}
+总液滴面积固定为 $A$，所以右半边满足 $\halfA=A/2$。
+
+\section{总能量的含义}
+
+原报告把常数项 $\ggs L$ 去掉之后，写出的右半边能量泛函为
+\begin{align}
+\mathscr L[\theta,D,\beta,P]
+&=
+\frac12\kappa\int_0^D(\theta')^2\dd s
++(\gls-\ggs)D
++\gla X\frac{\beta}{\sin\beta}
+\nonumber\\
+&\quad
+-P\left[
+\int_0^D x(s)y'(s)\dd s
++\frac12X^2
+\frac{\beta-\cos\beta\sin\beta}{\sin^2\beta}
+-\frac{A}{2}
+\right].
+\label{eq:energy-zh}
+\end{align}
+
+这个式子每一项都有明确物理意义：
+\begin{itemize}
+  \item $\frac12\kappa\int_0^D(\theta')^2\dd s$ 是弹性梁的弯曲能。曲率是 $\theta'(s)$，弯曲刚度是 $\kappa$。
+  \item $(\gls-\ggs)D$ 是把原来的固气界面替换成固液界面所带来的表面能变化。这里 $\gls$ 是 liquid--solid 表面能，$\ggs$ 是 gas--solid 表面能。
+  \item $\gla X\beta/\sin\beta$ 是右半边液气界面能，因为右半边圆弧长度为 $X\beta/\sin\beta$。
+  \item 最后一项用 Lagrange multiplier $P$ 强制面积约束 $\halfA=A/2$。这个 $P$ 最后会被解释为二维 Laplace pressure。
+\end{itemize}
+
+所以，求平衡形状就是让这个能量对梁形状、接触点位置和液气圆弧几何都达到驻值。
+
+\section{从变分得到 Laplace 压强}
+
+先看对 $\beta$ 的变分。此时梁形状和 $D$ 固定，所以 $X=x(D)$ 固定。定义
+\[
+f(\beta)=\frac{\beta}{\sin\beta},\qquad
+h(\beta)=\frac{\beta-\cos\beta\sin\beta}{\sin^2\beta}.
+\]
+能量中和 $\beta$ 有关的部分为
+\[
+\gla X f(\beta)-\frac12PX^2h(\beta).
+\]
+令对 $\beta$ 的导数为零，会得到
+\[
+P=\frac{\gla\sin\beta}{X}.
+\]
+又因为 $r=X/\sin\beta$，所以
+\begin{equation}
+P=\frac{\gla}{r}.
+\label{eq:laplace-zh}
+\end{equation}
+
+这正是二维 Laplace law：压强差等于表面张力乘以曲率。二维圆弧的曲率是 $1/r$，所以 $P=\gla/r$。在这个项目里，$P$ 一开始只是面积约束的 Lagrange multiplier；变分之后，它自然获得了物理意义。
+
+\section{从接触点变分得到 Young--Dupr\'e 条件}
+
+再看对接触点 $D$ 的变分。移动 $D$ 会改变接触点坐标：
+\[
+\frac{\dd X}{\dd D}=\cos\Theta,\qquad
+\frac{\dd Y}{\dd D}=\sin\Theta.
+\]
+在自然端点条件 $m(D)=\theta'(D)=0$ 下，再代入 Laplace law，能量驻值条件化简为
+\[
+0=\Dg+\gla(\cos\beta\cos\Theta-\sin\beta\sin\Theta).
+\]
+利用三角恒等式，这就是
+\begin{equation}
+\gls-\ggs+\gla\cos[\beta+\theta(D)]=0.
+\label{eq:young-zh}
+\end{equation}
+结合 $\alpha=\beta+\theta(D)$，得到标准 Young--Dupr\'e 关系
+\begin{equation}
+\gls-\ggs+\gla\cos\alpha=0.
+\end{equation}
+
+这说明接触角不是随便指定的几何角，而是三种界面能平衡后的结果。如果项目中直接给定 $\alpha$，那么数值求解时就要强制满足 $\beta+\theta(D)=\alpha$。
+
+\section{梁的 Euler--Lagrange 方程}
+
+因为 $x$ 和 $y$ 由 $\theta$ 决定，推导时最好用 Lagrange multipliers $\lambda(s)$ 和 $\mu(s)$ 强制不可伸长条件：
+\[
+x'=\cos\theta,\qquad y'=\sin\theta.
+\]
+对增强后的泛函分别对 $\theta,x,y$ 变分，得到
+\begin{align}
+\kappa\theta''&=-\lambda\sin\theta+\mu\cos\theta,\\
+\lambda'&=P\sin\theta,\\
+\mu'&=-P\cos\theta.
+\end{align}
+令 $m=\theta'$，数值上使用的一阶系统为
+\begin{equation}
+\boxed{
+\begin{aligned}
+x' &= \cos\theta,\\
+y' &= \sin\theta,\\
+\theta' &= m,\\
+m' &= \frac{-\lambda\sin\theta+\mu\cos\theta}{\kappa},\\
+\lambda' &= P\sin\theta,\\
+\mu' &= -P\cos\theta.
+\end{aligned}}
+\label{eq:firstorder-zh}
+\end{equation}
+
+这里 $\lambda$ 和 $\mu$ 可以理解为内部力的两个分量。$P$ 通过液滴面积约束进入方程，并在 $\lambda',\mu'$ 中表现为分布载荷。$m$ 是曲率，也就是弯矩除以 $\kappa$。
+
+\section{边界条件和 shooting residual}
+
+在中心点，左右对称给出
+\[
+x(0)=0,\qquad y(0)=0,\qquad \theta(0)=0.
+\]
+接触点处有三个自然边界条件：
+\begin{equation}
+m(D)=0,\qquad
+\lambda(D)=\gla\cos\beta,\qquad
+\mu(D)=-\gla\sin\beta.
+\label{eq:end-bc-zh}
+\end{equation}
+第一项 $m(D)=0$ 表示自由端点没有外加弯矩。后两项表示液气界面张力在接触点给梁施加的端点力。
+
+数值 shooting 的未知量取为
+\[
+\bm q=(m_0,\lambda_0,\mu_0,P,D,\beta),
+\]
+其中 $m_0,\lambda_0,\mu_0$ 是从中心开始积分时未知的初始曲率和内力，$P,D,\beta$ 是压强、润湿长度和圆弧几何角。
+
+从 $s=0$ 积分到 $s=D$ 后，要求六个残差同时为零：
+\begin{equation}
+\bm R(\bm q)=
+\begin{pmatrix}
+m(D)\\
+\lambda(D)-\gla\cos\beta\\
+\mu(D)+\gla\sin\beta\\
+P-\gla\sin\beta/x(D)\\
+\beta+\theta(D)-\alpha\\
+\halfA-A/2
+\end{pmatrix}.
+\label{eq:residual-zh}
+\end{equation}
+这六项分别对应：自由弯矩、两个端点力条件、Laplace law、接触角条件和面积约束。求解 project 的核心就是找到一个 $\bm q$，让这个向量尽可能接近零。
+
+\section{无量纲化}
+
+项目使用的主要无量纲参数是
+\begin{equation}
+\Gamma=\frac{\gla A}{\kappa}.
+\end{equation}
+它衡量的是表面张力相对于弯曲刚度的强弱。$\Gamma$ 越小，梁越不容易弯；$\Gamma$ 越大，毛细作用越强，梁弯曲更明显。
+
+代码中常用
+\[
+A=1,\qquad \kappa=1,\qquad \Gamma=\gla
+\]
+作为默认单位。这样面积和弯曲刚度被归一化，扫描 $\Gamma$ 就等价于扫描液气表面张力 $\gla$。
+
+和 Py et al. Figure 4 比较时，原报告改用整根杆长 $L_r$ 作为长度尺度：
+\[
+\frac{S}{L_r^2}=\frac{A}{L_r^2},\qquad
+\frac{\delta}{L_r}=\frac{2x(D)}{L_r},\qquad
+\hat\gamma=\frac{\gla L_r^2}{\kappa}.
+\]
+其中 $L_{EC}=\sqrt{\kappa/\gla}$ 是弹毛细长度，所以
+\[
+\hat\gamma=(L_r/L_{EC})^2.
+\]
+
+\section{数值方法：shooting + nonlinear least squares}
+
+代码把边值问题转化为初值问题。给定一个猜测 $\bm q$ 后，从
+\[
+x(0)=y(0)=\theta(0)=0,\qquad
+m(0)=m_0,\quad \lambda(0)=\lambda_0,\quad \mu(0)=\mu_0
+\]
+开始积分方程 \eqref{eq:firstorder-zh}，得到接触点处的 $m(D),\lambda(D),\mu(D),x(D),\theta(D)$ 和面积积分。然后计算 residual \eqref{eq:residual-zh}。
+
+Python 版本使用 \texttt{scipy.integrate.solve\_ivp} 的 \texttt{DOP853} 积分器，也就是高阶自适应 Runge--Kutta 方法。外层使用 \texttt{scipy.optimize.least\_squares} 最小化缩放后的 residual。缩放 residual 很重要，因为角度、力、压强、面积的量纲和数值大小不同，直接放在一起会让优化器偏向某些分量。
+
+为了提高扫描稳定性，代码还使用 continuation。也就是说，当扫描 $\Gamma$ 或接触角时，当前参数点收敛后的解会被拿来作为下一个参数点的初始猜测。这比每次都从平直梁猜测开始稳定得多。
+
+\section{为什么还做了 pinned full-wetting solver}
+
+自由接触点问题里，$D$ 是未知的，且需要满足 Young--Dupr\'e 接触角条件。为了和 Py et al. 的 Figure 4 比较，项目还实现了一个 \emph{pinned full-wetting} 版本：液体润湿整根杆，接触点固定在杆尖。
+
+在这个版本中，$D=L_r/2$ 固定，不再施加 Young--Dupr\'e 接触角条件。residual 的第五项从
+\[
+\beta+\theta(D)-\alpha
+\]
+换成
+\[
+D-L_r/2.
+\]
+因此 pinned residual 是
+\[
+\bm R_p(\bm q_p)=
+\begin{pmatrix}
+m(D)\\
+\lambda(D)-\gla\cos\beta\\
+\mu(D)+\gla\sin\beta\\
+P-\gla\sin\beta/x(D)\\
+D-L_r/2\\
+\halfA-A/2
+\end{pmatrix}.
+\]
+求解后输出的是两端点距离
+\[
+\delta=2x(D),
+\]
+再归一化为 $\delta/L_r$，用来和 Py et al. 图中的 wrapping transition 比较。
+
+\section{代码结构}
+
+Python、C++ 和 ARM64 assembly 三个后端整合在同一个项目文件夹中，主要代码文件如下：
+\begin{itemize}
+  \item \texttt{src\_py/src/elastocapillary\_solver.py}：核心 Python 求解器，包括 ODE、free-contact residual、pinned-contact residual、continuation scan 和参考 \texttt{solve\_bvp} helper。
+  \item \texttt{src\_py/src/geometry.py}：圆弧半径、圆弧面积、左右镜像、液滴填充多边形等几何函数。
+  \item \texttt{src\_py/src/plotting.py}：生成 Streamlit app 和报告用图。
+  \item \texttt{src\_py/src/paper\_compare.py}：论文比较所需的元数据、小 $\Gamma$ 渐近公式和本地论文图裁剪。
+  \item \texttt{src/solver.cpp}、\texttt{src/geometry.cpp} 和 \texttt{include/elastocapillary/}：C++17 版本的 shooting 和 pinned-contact 求解器。
+  \item \texttt{src/ode\_rhs\_arm64.S}：ARM64 汇编内核，包括 ODE right-hand side、Dormand--Prince stage update 和 normal-equation accumulation。
+  \item \texttt{apps/elastocapillary\_cli.cpp}：C++/汇编后端的命令行接口，输出 JSON，供 app 和 benchmark 调用。
+  \item \texttt{app.py}：Streamlit 交互界面，可以选择 Python/C++/汇编后端，调 $\Gamma,\alpha,A,\kappa$，显示 2D/3D 形状、诊断量和参数扫描。
+  \item \texttt{scripts/generate\_report\_figures.py}：复现实验图和报告图。
+  \item \texttt{scripts/run\_parameter\_scan.py}：生成扫描 CSV 和论文比较数据。
+  \item \texttt{scripts/benchmark\_backends.py}：三个后端的性能 benchmark。
+  \item \texttt{tests/} 和 \texttt{src\_py/tests/}：C++ 和 Python 的几何与 solver 基本测试。
+\end{itemize}
+
+\section{Python、C++ 和 ARM64 assembly 后端}
+
+Python/SciPy 版本最适合推导、调试和可视化，因为代码可读性高，而且 SciPy 的 ODE 和 nonlinear least-squares 工具很成熟。但 shooting 方法会反复积分同一组 ODE，并不断评估 residual；在参数扫描和交互式 slider 中，这个重复数值内核会成为性能瓶颈。
+
+因此项目还实现了 C++ 和 ARM64 assembly 后端。C++ 版本减少 Python 解释器开销，使用固定大小数组和 adaptive Dormand--Prince RK5(4) 积分。ARM64 assembly 版本保留 C++ 的控制逻辑，但把最热的低层操作换成汇编实现，包括 ODE right-hand side、Runge--Kutta stage update 和 least-squares normal-equation accumulation。
+
+\begin{figure}[H]
+\centering
+\IfFileExists{../results/benchmarks/backend_benchmark.png}{%
+\includegraphics[width=0.82\linewidth]{backend_benchmark.png}}{%
+\fbox{\parbox{0.8\linewidth}{如果没有此图，可运行 \texttt{scripts/benchmark\_backends.py} 生成。}}}
+\caption{Python、C++ 和 ARM64 assembly 后端的 shooting 求解时间比较。}
+\label{fig:backend-benchmark-zh}
+\end{figure}
+
+原报告中的 benchmark 显示，在代表性参数 $\Gamma=1,\alpha=90^\circ$、350 个输出点时，Python/SciPy 的中位求解时间约为 14.42 ms，C++ 约为 6.38 ms，ARM64 assembly 后端约为 0.84 ms。这个结果说明汇编不是为了改变物理模型，而是为了让同一个数学模型在交互和密集扫描中跑得更快。
+
+\section{结果图如何理解}
+
+\begin{figure}[H]
+\centering
+\IfFileExists{../results/figures/equilibrium_shape_2d.png}{%
+\includegraphics[width=0.72\linewidth]{equilibrium_shape_2d.png}}{%
+\fbox{\parbox{0.7\linewidth}{运行 \texttt{python scripts/generate\_report\_figures.py} 可生成此图。}}}
+\caption{一个代表性二维平衡形状。蓝色曲线是润湿梁段，圆弧是液气界面，灰色虚线是干的直梁延伸。}
+\label{fig:shape2d-zh}
+\end{figure}
+
+图 \ref{fig:shape2d-zh} 展示了单个平衡解。液滴下方的梁发生弯曲，接触点处和圆弧相连。干的部分没有载荷，所以是直线。这张图最直接地说明模型不是画一个任意形状，而是由 ODE 和边界条件算出的平衡形状。
+
+\begin{figure}[H]
+\centering
+\IfFileExists{../results/figures/example_shapes.png}{%
+\includegraphics[width=0.93\linewidth]{example_shapes.png}}{%
+\fbox{\parbox{0.9\linewidth}{运行 \texttt{python scripts/generate\_report\_figures.py} 可生成此图。}}}
+\caption{固定 $\alpha=90^\circ$ 时，不同 $\Gamma$ 下的形状。$\Gamma$ 越大，毛细作用相对越强，弯曲越明显。}
+\label{fig:example-shapes-zh}
+\end{figure}
+
+图 \ref{fig:example-shapes-zh} 是对 $\Gamma$ 的扫描。因为
+\[
+\Gamma=\frac{\gla A}{\kappa},
+\]
+增大 $\Gamma$ 可以理解为增大表面张力、增大液滴面积或降低弯曲刚度。无论哪种解释，结果都是毛细力更容易克服弹性弯曲能，所以梁的倾角 $\theta(D)$ 增大。
+
+\begin{figure}[H]
+\centering
+\IfFileExists{../results/figures/contact_angle_shapes.png}{%
+\includegraphics[width=0.93\linewidth]{contact_angle_shapes.png}}{%
+\fbox{\parbox{0.9\linewidth}{运行 \texttt{python scripts/generate\_report\_figures.py} 可生成此图。}}}
+\caption{固定 $\Gamma=1$ 时，不同接触角 $\alpha$ 下的平衡形状。}
+\label{fig:angle-shapes-zh}
+\end{figure}
+
+图 \ref{fig:angle-shapes-zh} 说明接触角也很重要。改变 $\alpha$ 会同时改变圆弧几何和接触点处力的方向。较小接触角通常对应更强的包裹趋势，也更容易接近数值上的小 $\beta$ 极限。
+
+\begin{figure}[H]
+\centering
+\IfFileExists{../results/figures/thetaD_vs_Gamma.png}{%
+\includegraphics[width=0.8\linewidth]{thetaD_vs_Gamma.png}}{%
+\fbox{\parbox{0.78\linewidth}{运行 \texttt{python scripts/generate\_report\_figures.py} 可生成此图。}}}
+\caption{接触点倾角 $\theta(D)$ 随 $\Gamma$ 的变化。}
+\label{fig:theta-scan-zh}
+\end{figure}
+
+图 \ref{fig:theta-scan-zh} 是更系统的分支图。注意这里不是简单地把 $\Gamma$ 从小扫到大，而是用 $\theta(D)$ 作为 continuation parameter，再反求对应的 $\Gamma$。这样可以穿过普通 $\Gamma$ 扫描容易错过的 fold，从而显示出更接近 Neukirch et al. Figure 3 的折叠分支。
+
+\section{和 Neukirch et al. 的比较}
+
+Neukirch, Antkowiak, and Marigo 也研究了液滴弯曲弹性梁的变分模型 \cite{neukirch2013}。他们使用的无量纲表面张力可以写为
+\[
+\tilde\gamma=\frac{A\gamma w}{YI}.
+\]
+如果每单位宽度的弯曲刚度为 $\kappa=YI/w$，那么
+\[
+\tilde\gamma=\frac{\gamma A}{\kappa}=\Gamma.
+\]
+也就是说，本项目中的 $\Gamma$ 和他们论文中的无量纲控制参数是一致的。
+
+他们给出的小 $\Gamma$ 渐近公式是
+\begin{equation}
+\theta(D)
+=
+\Gamma
+\frac{\sin^3\alpha}{3(\alpha-\sin\alpha\cos\alpha)}
++O(\Gamma^2).
+\label{eq:small-gamma-zh}
+\end{equation}
+项目用自己的数值分支和这个渐近斜率比较。小 $\Gamma$ 处斜率吻合，说明无量纲化、接触角约定和 residual 方向基本正确。
+
+\begin{figure}[H]
+\centering
+\IfFileExists{../results/figures/comparison_asymptote.png}{%
+\includegraphics[width=0.8\linewidth]{comparison_asymptote.png}}{%
+\fbox{\parbox{0.78\linewidth}{运行 \texttt{python scripts/generate\_report\_figures.py} 可生成此图。}}}
+\caption{本项目数值分支和 Neukirch et al. 小 $\Gamma$ 渐近公式的比较。}
+\label{fig:comparison-zh}
+\end{figure}
+
+更大 $\Gamma$ 下，项目只做定性比较，没有 digitize 论文图中的每个数据点。因此报告中谨慎地说“qualitatively similar”，而不声称逐点精确重合。
+
+\section{和 Py et al. Figure 4 的比较}
+
+Py et al. 的 PRL 论文研究 capillary origami，也就是液滴使弹性薄片或杆自发包裹 \cite{py2007}。为了和他们的 Figure 4 对比，本项目使用 pinned full-wetting 模型，并画出
+\[
+\frac{\delta}{L_r}=\frac{2x(D)}{L_r}
+\]
+随
+\[
+\frac{S}{L_r^2}=\frac{A}{L_r^2}
+\]
+的变化。这里 $\delta$ 是两个杆尖之间的距离。$\delta/L_r$ 越小，说明两端越接近，包裹越强。
+
+\begin{figure}[H]
+\centering
+\IfFileExists{../results/figures/py_fig4_pinned_scan.png}{%
+\includegraphics[width=0.72\linewidth]{py_fig4_pinned_scan.png}}{%
+\fbox{\parbox{0.7\linewidth}{运行 \texttt{python scripts/generate\_report\_figures.py} 可生成此图。}}}
+\caption{用 pinned full-wetting 模型得到的 Py et al. Figure 4 对应变量扫描。}
+\label{fig:py-scan-zh}
+\end{figure}
+
+两个主要参数是
+\[
+L_r/L_{EC}=3.4,\qquad L_r/L_{EC}=4.0.
+\]
+由于 $L_{EC}=\sqrt{\kappa/\gla}$，它们对应
+\[
+\hat\gamma=(L_r/L_{EC})^2=11.56,\qquad 16.
+\]
+结果的物理含义是：当杆相对于弹毛细长度较短时，液滴变小时杆会重新打开；当杆相对更长或毛细作用更强时，杆尖更容易靠近，进入更完整的 wrapping 趋势。
+
+\section{项目的主要结论}
+
+这个 final project 的核心结论是：二维 elastocapillary beam-droplet 模型可以从一个清楚的能量泛函完整推导出来，而且用 shooting method 能够数值求解。Laplace law 和 Young--Dupr\'e law 不是额外硬塞进模型的经验公式，而是从同一个能量变分中自然出现的条件。
+
+从计算结果看：
+\begin{itemize}
+  \item 小 $\Gamma$ 时梁接近平直，因为弯曲能占主导。
+  \item 增大 $\Gamma$ 会增强毛细作用，使接触点倾角 $\theta(D)$ 增大。
+  \item 接触角 $\alpha$ 改变液滴圆弧和端点力方向，因此会显著影响弯曲形状。
+  \item 用 $\theta(D)$ 做 continuation 可以看到普通参数扫描容易错过的 folded branches。
+  \item pinned full-wetting extension 能定性复现 Py et al. 中“低于临界长度重新打开、高于临界长度趋向包裹”的趋势。
+\end{itemize}
+
+\section{局限性和可以改进的地方}
+
+这个项目已经完成了课程要求的核心建模和数值实现，但仍有一些局限：
+\begin{itemize}
+  \item 这是二维平移不变模型，不是完整三维液滴--薄片耦合模拟。
+  \item 液气界面被假设为圆弧，忽略重力和更复杂的界面形变。
+  \item shooting 方法在 fold、小 $\beta$ 极限和高 $\Gamma$ 区域比较敏感。
+  \item 和论文图的比较主要是定性的，没有对原论文曲线做精确 digitization。
+  \item 若要更稳地追踪不稳定分支，可以加入 pseudo-arclength continuation 和 branch switching。
+\end{itemize}
+
+这些局限并不破坏项目主要结果，反而说明当前模型的适用范围：它适合解释二维弹毛细平衡、展示参数趋势、验证变分推导和实现可复现数值求解。
+
+\appendix
+\section{讲解这个项目时可以用的顺序}
+
+如果需要口头介绍这个 project，可以按下面顺序讲：
+\begin{enumerate}
+  \item 先说物理问题：液滴表面张力想缩小界面，弹性梁弯曲需要能量，平衡形状来自二者竞争。
+  \item 再说简化：二维、对称、无重力、不可伸长、液气界面为圆弧。
+  \item 引入变量 $x,y,\theta,D,\beta,\alpha$，解释 $\alpha=\beta+\theta(D)$。
+  \item 写总能量，逐项解释弯曲能、界面能和面积约束。
+  \item 说明对 $\beta$ 变分得到 Laplace law，对 $D$ 变分得到 Young--Dupr\'e law。
+  \item 介绍一阶 ODE 系统和六个 shooting unknowns。
+  \item 解释 residual 的六个分量各自对应哪个物理条件。
+  \item 展示图像：单个形状、$\Gamma$ 扫描、接触角扫描、论文比较。
+  \item 最后总结：模型推导自洽，数值结果符合 elastocapillarity 的物理趋势。
+\end{enumerate}
+
+\section{核心 shooting 伪代码}
+
+\begin{lstlisting}[language=Python]
+for Gamma in Gamma_values:
+    if previous_solution is available:
+        guess = previous_solution.unknowns
+    else:
+        guess = flat_initial_guess(Gamma, alpha)
+
+    solution = least_squares(
+        scaled_residual,
+        guess,
+        args=(Gamma, alpha, A, kappa)
+    )
+
+    if norm(raw_residual(solution)) is small:
+        save solution
+        previous_solution = solution
+    else:
+        mark this point as failed
+\end{lstlisting}
+
+\bibliographystyle{plain}
+\bibliography{references}
+
+\end{document}
