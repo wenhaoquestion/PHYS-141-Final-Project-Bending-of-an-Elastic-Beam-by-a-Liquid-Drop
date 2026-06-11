@@ -664,6 +664,10 @@ The solver is intentionally conservative.  A failed nonlinear solve does not nec
 
 This project constructs the elastocapillary energy, verifies the Laplace and Young-Dupre relations, derives the coupled ODE system and boundary conditions, and implements a real shooting-method solver in Python, C++, and an ARM64-assembly-backed native version.  The generated figures and app show how the beam-droplet shape varies with $\Gamma$ and contact angle.  The pinned full-wetting extension reproduces the main qualitative message of Py et al. Figure 4: below the critical rod length the rod reopens during drying, while above it the rod proceeds toward complete wrapping.
 
+\section*{AI Usage Statement}
+
+The final web frontend for this project was written with the assistance of AI, because web frontend development is not one of my strengths.  All remaining project code, including the numerical solver, C++ implementation, ARM64 assembly routine, plotting scripts, and physics/modeling logic, was written by hand.  AI was also used in a limited way to help with LaTeX formatting and organization for this final report.
+
 \appendix
 \section{Shooting Algorithm Pseudocode}
 
